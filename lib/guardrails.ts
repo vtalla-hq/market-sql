@@ -13,7 +13,8 @@ export type SchemaColumns = Record<string, string[]>;
 
 const WRITE_TYPES = new Set(["insert", "update", "delete", "replace", "create", "drop", "alter", "truncate", "rename", "grant", "revoke", "merge", "copy", "call", "set", "lock", "transaction", "use", "load_data", "exec"]);
 // Functions that touch the server, sessions or other data rather than computing over rows.
-const FORBIDDEN_FN = /^(pg_|lo_|dblink|set_config|current_setting|query_to_|table_to_|cursor_to_|schema_to_|database_to_|txid_|version$|inet_)/i;
+// ts_stat and ts_rewrite run a SQL string the parser never sees.
+const FORBIDDEN_FN = /^(pg_|lo_|dblink|set_config|current_setting|query_to_|table_to_|cursor_to_|schema_to_|database_to_|txid_|version$|inet_|ts_stat$|ts_rewrite$)/i;
 
 const fail = (guardrail: Guardrail, error: string, retryable = false): Check => ({ ok: false, guardrail, retryable, error });
 
@@ -105,9 +106,10 @@ export function check(sql: string, schema: SchemaColumns): Check {
     }
   }
 
-  // LIMIT: keep a literal limit <= MAX_ROWS, otherwise wrap. Wrapping is dialect-safe (no re-printing of the AST).
+  // LIMIT: keep a plain literal limit <= MAX_ROWS, otherwise wrap. With OFFSET, value[0] can be the offset, and in a
+  // UNION/EXCEPT/INTERSECT the limit can belong to one arm, so both always wrap. Wrapping is dialect-safe (no re-printing of the AST).
   const lim = root.limit?.value?.[0];
-  if (root.limit?.seperator !== "," && lim?.type === "number" && lim.value <= MAX_ROWS) return { ok: true, sql, limited: false };
+  if (!root.limit?.seperator && !root._next && !root.set_op && lim?.type === "number" && lim.value <= MAX_ROWS) return { ok: true, sql, limited: false };
   // shortcut: Postgres keeps a subquery's ORDER BY through a plain outer SELECT in practice, though the spec doesn't promise it.
   return { ok: true, sql: `select * from (\n${sql}\n) as limited limit ${MAX_ROWS}`, limited: true };
 }

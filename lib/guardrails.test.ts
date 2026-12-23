@@ -50,6 +50,15 @@ describe("LIMIT is enforced", () => {
     expect(r.limited).toBe(true);
     expect(r.sql).toMatch(new RegExp(`limit ${MAX_ROWS}$`));
   });
+  it.each([
+    "select * from prices offset 5",
+    "select * from prices offset 5 limit 999999",
+    "(select symbol from prices limit 5) union all select symbol from prices",
+  ])("caps %s", (sql) => {
+    const r = ok(sql);
+    expect(r.limited).toBe(true);
+    expect(r.sql).toMatch(new RegExp(`limit ${MAX_ROWS}$`));
+  });
   it("caps a limit above the max", () => {
     expect(ok("select * from prices order by date desc limit 5000").limited).toBe(true);
   });
@@ -96,6 +105,8 @@ describe("other schemas and server functions are blocked", () => {
   it("pg_read_file", () => blocked("select pg_read_file('/etc/passwd')", "forbidden_function"));
   it("set_config", () => blocked("select set_config('statement_timeout', '0', false)", "forbidden_function"));
   it("current_setting", () => blocked("select current_setting('server_version')", "forbidden_function"));
+  it("ts_stat running hidden SQL", () => blocked("select ts_stat('select to_tsvector(''simple'', rolname) from pg_roles') as x limit 100", "forbidden_function"));
+  it("ts_rewrite running hidden SQL", () => blocked("select ts_rewrite('a'::tsquery, 'select t, s from aliases') as x limit 1", "forbidden_function"));
   it("schema-qualified function", () => blocked("select private.log_query('x', null, null, 'ok', 1, 0, 1, 'm', null)", "forbidden_function"));
   it("pg_catalog-qualified function", () => blocked("select pg_catalog.now()", "forbidden_function"));
   it("pg_sleep hidden in a where clause", () => blocked("select symbol from tickers where pg_sleep(10) is not null", "forbidden_function"));
