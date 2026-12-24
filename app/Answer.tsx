@@ -13,6 +13,7 @@ const BLOCKS = new Set(["comment", "multi_statement", "not_select", "forbidden_s
 function problem(r: Result): { title: string; tone: "stop" | "wait"; retry: boolean } {
   if (r.guardrail && BLOCKS.has(r.guardrail)) return { title: "Blocked by a guardrail", tone: "stop", retry: false };
   if (r.guardrail === "unanswerable") return { title: "Can't answer that one", tone: "stop", retry: false };
+  if (r.guardrail === "postgres") return { title: "The database couldn't run it", tone: "stop", retry: true };
   if (r.guardrail) return { title: "Couldn't write a valid query", tone: "stop", retry: true };
   if (r.status === 429) return { title: "Slow down for a minute", tone: "wait", retry: true };
   if (r.status === 400) return { title: "That question didn't go through", tone: "stop", retry: false };
@@ -22,7 +23,7 @@ function problem(r: Result): { title: string; tone: "stop" | "wait"; retry: bool
 export function Answer({ asked, loading, result, onRetry }: { asked: string; loading: boolean; result: Result | null; onRetry: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // The control that was clicked is gone, so move keyboard and screen-reader focus to the question.
-  useEffect(() => heading.current?.focus({ preventScroll: true }), [asked]);
+  useEffect(() => { if (loading) heading.current?.focus({ preventScroll: true }); }, [loading]);
 
   return (
     <article className="answer" aria-busy={loading}>

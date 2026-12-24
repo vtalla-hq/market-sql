@@ -54,8 +54,10 @@ export function Checks({ failed, waiting, marks }: { failed?: string; waiting?: 
     <section className="checks">
       <h2>Checks</h2>
       <ol>
-        {CHECKS.map((c, k) => {
+        {CHECKS.map((check, k) => {
           const s = waiting ? "wait" : k < at ? "pass" : k === at ? "fail" : "skip";
+          // "postgres" covers any execution error (timeout, lost connection), not a read-only violation.
+          const c = s === "fail" && failed === "postgres" ? { ...check, label: "Ran in Postgres" } : check;
           return (
             <li key={c.label} className={s}>
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

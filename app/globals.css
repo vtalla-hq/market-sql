@@ -148,7 +148,7 @@ mark { color: inherit; background: linear-gradient(var(--m), var(--m)) no-repeat
 .rail .checks:first-child { margin: 0; padding: 0; border: 0; }
 
 .problem { border-left: 6px solid var(--stop); padding: 2px 0 2px 18px; }
-.problem.wait { border-color: var(--band); }
+.problem.wait { border-color: var(--note-ink); }
 .problem h2 { font-size: 24px; letter-spacing: -0.02em; }
 .problem p { margin-top: 6px; font-size: 17px; color: var(--ink-2); max-width: 60ch; overflow-wrap: anywhere; }
 .problem .btn { margin-top: 18px; }
@@ -205,7 +205,9 @@ mark { color: inherit; background: linear-gradient(var(--m), var(--m)) no-repeat
 .tip-row i { width: 8px; height: 8px; border-radius: 2px; }
 
 /* ---------- table ---------- */
-.table-wrap { overflow: auto; max-height: 440px; border-top: 1px solid var(--edge); }
+.table-wrap { overflow: auto; max-height: 460px; border-top: 1px solid var(--edge);
+  /* a shadow at the bottom edge until the last row is reached */
+  background: linear-gradient(transparent, var(--surface) 70%) bottom / 100% 48px no-repeat local, linear-gradient(transparent, color-mix(in srgb, var(--ink) 16%, transparent)) bottom / 100% 16px no-repeat scroll; }
 table { border-collapse: collapse; width: 100%; font-size: 15px; }
 th, td { padding: 9px 14px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
 th:first-child, td:first-child { padding-left: 4px; }

@@ -341,8 +341,8 @@ function Bars({ rows, labelOf, nums, cols }: { rows: unknown[][]; labelOf: (r: u
     <>
     <Frame head={<Title>{title}</Title>} tip={tip} controls={<MetricPicker nums={nums} value={metric} onChange={setMetric} />}>
       {(w) => {
-        const chars = w < 420 ? 21 : 28;
-        const labelW = Math.min(chars * 6.8, Math.max(44, ...data.map((d) => d.label.length * 6.8)));
+        const chars = w < 420 ? 23 : 28;
+        const labelW = Math.min(chars * 6.4, Math.max(44, ...data.map((d) => d.label.length * 6.4)));
         const valueW = w < 420 ? 56 : 70, x0 = labelW + 10 + (vals.some((v) => v < 0) ? valueW - 10 : 0), x1 = w - (vals.some((v) => v > 0) ? valueW : 16);
         const sx = scale(ticks[0], ticks[ticks.length - 1], x0, x1);
         const H = data.length * ROW + 22;
@@ -378,7 +378,7 @@ function Bars({ rows, labelOf, nums, cols }: { rows: unknown[][]; labelOf: (r: u
                 });
               };
               return (
-                <g key={k} tabIndex={0} onPointerMove={show} onFocus={show} onPointerLeave={() => setTip(null)} onBlur={() => setTip(null)} className="bar-row">
+                <g key={k} tabIndex={cols.length > 2 ? 0 : undefined /* with two columns the tooltip repeats the row */} onPointerMove={show} onFocus={show} onPointerLeave={() => setTip(null)} onBlur={() => setTip(null)} className="bar-row">
                   <rect x={0} y={k * ROW} width={w} height={ROW} fill="transparent" />
                   <text x={labelW} y={y + BAR / 2 + 4} textAnchor="end" className="bar-label">{d.label.length > chars ? d.label.slice(0, chars - 1) + "…" : d.label}</text>
                   {d.v !== null && <path d={path} fill={fill} />}

@@ -109,7 +109,7 @@ function Example({ onRun }: { onRun: () => void }) {
   return (
     <section className="example" aria-label="Worked example">
       <div className="example-q">
-        <p>Example from the project&apos;s eval set</p>
+        <p>Example from the project&apos;s eval set, with counts from its ticker list</p>
         <h2><Marked parts={QUESTION} /></h2>
         <button type="button" className="btn" onClick={onRun}>Run it live</button>
       </div>
