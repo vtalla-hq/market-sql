@@ -142,12 +142,20 @@ function niceTicks(lo: number, hi: number, count = 5): number[] {
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
   const out: number[] = [];
-  for (let v = Math.floor(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Number(v.toPrecision(12)));
+  for (let v = Math.floor(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Number((Math.round(v / step) * step).toPrecision(12)) || 0); // whole steps, so zero is exactly 0
   if (out[out.length - 1] < hi) out.push(out[out.length - 1] + step);
   return out;
 }
 
 const scale = (d0: number, d1: number, r0: number, r1: number) => (v: number) => r0 + ((v - d0) / (d1 - d0 || 1)) * (r1 - r0);
+
+/** Pushes label positions down until none are closer than 15px. */
+function spread(ys: number[]): number[] {
+  const out = [...ys];
+  const order = ys.map((_, k) => k).sort((a, b) => ys[a] - ys[b]);
+  for (let k = 1; k < order.length; k++) out[order[k]] = Math.max(out[order[k]], out[order[k - 1]] + 15);
+  return out;
+}
 
 function dateTicks(t0: number, t1: number, n: number): { t: number; label: string }[] {
   const long = (t1 - t0) / 864e5 > 300;
@@ -201,7 +209,7 @@ function Lines({ rows, date, nums, group }: { rows: unknown[][]; date: Col; nums
   const times = [...new Set(all.map((p) => p[0]))].sort((a, b) => a - b);
   const single = series.length === 1;
   const title = group ? `${humanize(ys[0].name)} by ${humanize(group.name).toLowerCase()}` : series.map((s) => s.name).join(", ");
-  const endLabels = series.length > 1 && series.length <= 4;
+  const endLabels = series.length > 1 && series.length <= 4 && series.every((s) => s.name.length <= 7); // else the legend names them
 
   // Single level series: headline the latest value and the change over the period, colored by direction.
   const pts0 = series[0].pts;
@@ -225,10 +233,10 @@ function Lines({ rows, date, nums, group }: { rows: unknown[][]; date: Col; nums
   ) : <Title>{title}</Title>;
 
   return (
-    <Frame head={head} tip={single ? null : tip} legend={series.map((s, k) => ({ name: s.name, color: SERIES[k] }))}
+    <Frame head={head} tip={single ? null : tip} legend={endLabels ? undefined : series.map((s, k) => ({ name: s.name, color: SERIES[k] }))}
       controls={!sameScale && !group ? <MetricPicker nums={nums} value={metric} onChange={setMetric} /> : undefined}>
       {(w) => {
-        const H = w < 520 ? 240 : 320, left = 4, right = 56 + (endLabels ? 56 : 0), top = 10, bottom = 26;
+        const H = w < 520 ? 240 : 320, left = 4, right = 56 + (endLabels ? 62 : 0), top = 10, bottom = 26;
         const sx = scale(t0, t1, left, w - right);
         const sy = scale(ticks[0], ticks[ticks.length - 1], H - bottom, top);
         const path = (pts: [number, number][]) => pts.map(([x, y], k) => `${k ? "L" : "M"}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(" ");
@@ -270,10 +278,9 @@ function Lines({ rows, date, nums, group }: { rows: unknown[][]; date: Col; nums
               <path key={s.name} d={path(s.pts)} fill="none" stroke={colorOf(k)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             ))}
             {single && pts0.length <= 40 && pts0.map(([x, y]) => <circle key={x} cx={sx(x)} cy={sy(y)} r={3.5} fill={color} className="dot" />)}
-            {endLabels && series.map((s, k) => {
-              const p = s.pts[s.pts.length - 1];
-              return p ? <text key={s.name} x={w - 4} y={sy(p[1]) + 4} textAnchor="end" className="end-label" style={{ fill: SERIES[k] }}>{s.name}</text> : null;
-            })}
+            {endLabels && spread(series.map((s) => sy(s.pts[s.pts.length - 1]?.[1] ?? 0))).map((y, k) => series[k].pts.length > 0 && (
+              <g key={series[k].name}><circle cx={w - 58} cy={y} r={3.5} fill={SERIES[k]} /><text x={w - 50} y={y + 4} className="end-label">{series[k].name}</text></g>
+            ))}
             {hoverT !== null && (
               <g>
                 <line x1={sx(hoverT)} x2={sx(hoverT)} y1={top} y2={H - bottom} className="crosshair" />
@@ -315,24 +322,28 @@ export function Sparkline({ values, up }: { values: number[]; up: boolean }) {
 function Bars({ rows, labelOf, nums, cols }: { rows: unknown[][]; labelOf: (r: unknown[], k: number) => string; nums: Col[]; cols: Col[] }) {
   const [metric, setMetric] = useState(0);
   const [tip, setTip] = useState<Tip>(null);
+  const [all, setAll] = useState(false);
   const c = nums[metric] ?? nums[0];
   let data = rows.map((r, k) => ({ label: labelOf(r, k), v: r[c.i] === null ? null : Number(r[c.i]), row: r }));
   // Rank largest first unless the query already ordered by this value (e.g. "worst days", top-N).
   const vs = data.map((d) => d.v ?? -Infinity);
   const ordered = vs.every((x, k) => k === 0 || x <= vs[k - 1]) || vs.every((x, k) => k === 0 || x >= vs[k - 1]);
   if (!ordered) data = [...data].sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
-  data = data.slice(0, 60);
+  const most = Math.min(data.length, 60), folds = most > 25; // a long ranking starts folded so the table stays in reach
+  data = data.slice(0, folds && !all ? 20 : most);
   const vals = data.map((d) => d.v ?? 0);
   const ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 4);
   const signed = isSigned(c.kind, c.name);
   const ROW = 30, BAR = 18;
-  const labelW = Math.min(180, Math.max(44, ...data.map((d) => Math.min(d.label.length, 28) * 6.8)));
-  const title = `${humanize(c.name)}${rows.length > 60 ? ` · first 60 of ${rows.length}` : ""}`;
+  const title = `${humanize(c.name)}${rows.length > data.length ? ` · first ${data.length} of ${rows.length}` : ""}`;
 
   return (
+    <>
     <Frame head={<Title>{title}</Title>} tip={tip} controls={<MetricPicker nums={nums} value={metric} onChange={setMetric} />}>
       {(w) => {
-        const valueW = 70, x0 = labelW + 10, x1 = w - valueW;
+        const chars = w < 420 ? 21 : 28;
+        const labelW = Math.min(chars * 6.8, Math.max(44, ...data.map((d) => d.label.length * 6.8)));
+        const valueW = w < 420 ? 56 : 70, x0 = labelW + 10 + (vals.some((v) => v < 0) ? valueW - 10 : 0), x1 = w - (vals.some((v) => v > 0) ? valueW : 16);
         const sx = scale(ticks[0], ticks[ticks.length - 1], x0, x1);
         const H = data.length * ROW + 22;
         return (
@@ -369,7 +380,7 @@ function Bars({ rows, labelOf, nums, cols }: { rows: unknown[][]; labelOf: (r: u
               return (
                 <g key={k} tabIndex={0} onPointerMove={show} onFocus={show} onPointerLeave={() => setTip(null)} onBlur={() => setTip(null)} className="bar-row">
                   <rect x={0} y={k * ROW} width={w} height={ROW} fill="transparent" />
-                  <text x={labelW} y={y + BAR / 2 + 4} textAnchor="end" className="bar-label">{d.label.length > 28 ? d.label.slice(0, 27) + "…" : d.label}</text>
+                  <text x={labelW} y={y + BAR / 2 + 4} textAnchor="end" className="bar-label">{d.label.length > chars ? d.label.slice(0, chars - 1) + "…" : d.label}</text>
                   {d.v !== null && <path d={path} fill={fill} />}
                   <text x={neg ? Math.min(a, b) - 6 : Math.max(a, b) + 6} y={y + BAR / 2 + 4} textAnchor={neg ? "end" : "start"} className="bar-value">
                     {format(d.v, c.kind, { signed })}
@@ -381,6 +392,8 @@ function Bars({ rows, labelOf, nums, cols }: { rows: unknown[][]; labelOf: (r: u
         );
       }}
     </Frame>
+    {folds && <button type="button" className="btn show-all" onClick={() => setAll(!all)}>{all ? "Show the first 20" : `Show ${most === rows.length ? "all " : ""}${most}`}</button>}
+    </>
   );
 }
 

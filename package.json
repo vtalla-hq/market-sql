@@ -12,6 +12,8 @@
     "eval:groq": "node --env-file=.env -e \"process.env.LLM_BASE_URL='https://api.groq.com/openai/v1';process.env.LLM_MODEL='openai/gpt-oss-120b';process.env.LLM_API_KEY=process.env.GROQ_API_KEY;process.env.EVAL_DELAY_MS??='20000';require('child_process').execSync('npx tsx eval/run.mts',{stdio:'inherit',env:process.env})\""
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "next": "^16.4.6",
     "node-sql-parser": "^5.4.0",
     "openai": "^7.57.0",
